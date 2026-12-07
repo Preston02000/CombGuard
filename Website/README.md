@@ -25,6 +25,7 @@ If the domain ever changes, find and replace `https://combguard.com/` in every p
 | `dashboard.html`, `assets/site.css`, `assets/site.js` | The real sign-in dashboard that talks to `api.combguard.com`. It is separate from the new design, so don't delete these |
 | `_redirects` | Sends the old `/about`, `/gen1` and `/gen2` addresses to the new pages |
 | `mission.html`, `team.html` | Our mission and Team pages |
+| `hives.html`, `assets/hives.js` | **My Hives**: the real dashboard. Log in, see your own hives live from `api.combguard.com`, add a hive with a pairing code. Uses the same dashboard styles as the demo (`.d-*` and `.h-*` in `cg.css`) |
 | `404.html` | The page people see for a broken link |
 | `assets/cg.css` | All styles. Season colors are in the `:root[data-season=...]` blocks near the top |
 | `assets/shell.js` | Settings panel, menu, reveal animations and season effects (every page) |
@@ -37,7 +38,7 @@ If the domain ever changes, find and replace `https://combguard.com/` in every p
 | `assets/` | The site's fonts, hosted with the site |
 | `assets/`, `assets/og-image.jpg` | Browser icons and the preview image shown when a link is shared |
 
-To change text, edit the HTML file for that page. The header and footer are repeated on every page, so update them in all five files.
+To change text, edit the HTML file for that page. The header and footer are repeated on every page, so update them in all six files (index, product, demo, mission, team, hives).
 
 ## Things to finish
 

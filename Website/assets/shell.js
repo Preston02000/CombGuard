@@ -92,7 +92,7 @@ CG.resetParts=resetParts;
 var last=performance.now();
 function heroOnScreen(){if(root.dataset.page!=='home')return false;var st=$('stage');if(!st)return false;var r=st.getBoundingClientRect();return r.bottom>PH*.4&&r.top<PH*.6;}
 function loop(now){var dt=Math.min(.05,(now-last)/1000),t=now/1000;last=now;px.clearRect(0,0,PW,PH);
-  if(!(calm||!fxOn||document.hidden||heroOnScreen()||root.dataset.page==='dashboard'))FX.draw(px,parts,dt,t,PW,PH,col);
+  if(!(calm||!fxOn||document.hidden||heroOnScreen()||root.dataset.page==='dashboard'||root.dataset.page==='hives'))FX.draw(px,parts,dt,t,PW,PH,col);
   requestAnimationFrame(loop);}
 var pw0=window.innerWidth;psize();window.addEventListener('resize',function(){psize();if(window.innerWidth!==pw0){pw0=window.innerWidth;resetParts();}});applySeason();requestAnimationFrame(loop);
 })();
