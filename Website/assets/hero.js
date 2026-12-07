@@ -527,7 +527,9 @@ function layout(){narrow=window.innerWidth<820;var sr=stage.getBoundingClientRec
   document.querySelectorAll('.bubble').forEach(function(b){b.style.visibility=narrow?'hidden':'';});sizeFx();}
 
 layout();sizeWords();all.forEach(function(d){d.finish();});onSeason();
-window.addEventListener('resize',function(){layout();sizeWords();});
+var rw0=window.innerWidth,rh0=window.innerHeight;window.addEventListener('resize',function(){var w=window.innerWidth,h=window.innerHeight;
+  /* iPhone Safari fires resize when its address bar slides in or out: the stage is 100svh, so only redo the layout for a real size change */
+  if(w===rw0&&Math.abs(h-rh0)<140)return;rw0=w;rh0=h;layout();sizeWords();});
 
 var cur=target(),last=performance.now(),dayClock=0;
 /* only animate the little things (clouds, birds, grass, bees...) that are on screen: off-screen motion still makes

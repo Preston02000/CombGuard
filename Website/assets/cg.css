@@ -1,6 +1,6 @@
 /* CombGuard site styles. Season colors live in the :root[data-season=...] blocks near the top. */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0}
+body{margin:0;overflow-x:hidden;overflow-x:clip}
 img{max-width:100%}
 [hidden]{display:none!important}
 @font-face{font-family:'CG';font-weight:700;font-style:normal;font-display:swap;src:url(cg-700.woff2) format('woff2')}
@@ -204,7 +204,7 @@ a{color:inherit}
 .foot .brand{font-size:20px;margin-bottom:10px}.foot .brand svg{height:30px}
 .foot p{margin:0}
 .foot h4{margin:0 0 10px;font:600 14px/1.2 var(--f-body);color:var(--fg)}
-.foot-grid a:not(.brand){text-decoration:none;display:block;padding-block:3px}.foot-grid a:not(.brand):hover{text-decoration:underline}
+.foot-grid>div{min-width:0}.foot-grid a:not(.brand){text-decoration:none;display:block;padding-block:3px;overflow-wrap:anywhere}.foot-grid a:not(.brand):hover{text-decoration:underline}
 .foot .fine{margin-top:36px;padding-top:20px;border-top:1px solid var(--rule);font-size:13px}
 @media (max-width:900px){.foot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .page.pre{position:absolute;left:0;right:0;top:0;visibility:hidden;pointer-events:none}
@@ -291,6 +291,7 @@ html[data-page="home"] body::before{content:"";position:fixed;inset:0 0 auto;hei
 @media (max-width:700px){.scene-scroll{overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}.scene-scroll::-webkit-scrollbar{display:none}.scene-scroll .scene{width:900px;max-width:none}.caption .mob{display:inline}}
 #meet{padding-bottom:clamp(30px,4vw,60px)}
 #meet .d1{right:-40px;top:-50px}
+@media (max-width:1240px){#meet .d1{right:0}}
 .scene{margin:clamp(28px,4vw,48px) auto 0}
 
 /* product gallery: night palette, photo fits its frame, words beside it */
@@ -555,6 +556,8 @@ html[data-page="home"] body::before{content:"";position:fixed;inset:0 0 auto;hei
 /* gallery: the tracker pill pops up while the gallery is on screen */
 .sl-ctrl{position:sticky;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:6;opacity:0;transform:translateY(34px) scale(.9);transition:opacity .45s,transform .6s cubic-bezier(.2,.9,.25,1.25)}
 .slider.show .sl-ctrl{opacity:1;transform:none}
+/* the row is only as wide as its buttons, so the little overshoot as it pops in never pokes past the screen edge */
+.sl-ctrl{width:max-content;max-width:100%;margin-inline:auto}
 .sl-pill{display:flex;align-items:center;gap:14px;padding:6px 8px 6px 20px;border-radius:99px;background:rgba(28,28,30,.62);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 14px 34px -14px rgba(0,0,0,.6)}
 .sl-pill .sl-dots{background:none;backdrop-filter:none;padding:12px 6px}
 .sl-lab{font:400 15px/1 var(--f-hand);color:var(--honey);min-width:96px;white-space:nowrap;transition:opacity .18s,transform .18s}
