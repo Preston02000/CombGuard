@@ -38,12 +38,17 @@ function hm(ts){var d=new Date(ts),h=d.getHours(),m=d.getMinutes(),ap=h>=12?'pm'
 function dayName(ts){var d=new Date(ts),t=new Date();if(d.toDateString()===t.toDateString())return 'Today';t.setDate(t.getDate()-1);if(d.toDateString()===t.toDateString())return 'Yesterday';return DAYS[d.getDay()]+' '+MON[d.getMonth()]+' '+d.getDate();}
 function ago(iso){if(!iso)return 'no readings yet';var m=Math.round((Date.now()-new Date(iso))/6e4);if(m<1)return 'just now';if(m<60)return m+' min ago';var h=Math.floor(m/60);return h<48?h+' hr ago':Math.floor(h/24)+' days ago';}
 function ageMin(iso){return iso?(Date.now()-new Date(iso))/6e4:Infinity;}
+/* how often the selected hive reads, and when a missing reading counts as late / offline */
+function every(h){h=h||cur();return h&&h.interval_min?+h.interval_min:15;}
+function lateMin(h){return Math.max(45,every(h)*2+15);}
+function offMin(h){return Math.max(180,every(h)*4+30);}
+function everyText(m){return m%60===0?(m===60?'every hour':'every '+m/60+' hours'):'every '+m+' min';}
 function hiveCol(id){var i=0;for(var k=0;k<hives.length;k++)if(hives[k].id===id)i=k;return COLS[i%COLS.length];}
 function cur(){for(var i=0;i<hives.length;i++)if(hives[i].id===sel)return hives[i];return null;}
 
 /* ---------- views ---------- */
 function show(which){$('h-loading').hidden=which!=='loading';$('h-auth').hidden=which!=='auth';$('h-app').hidden=which!=='app';$('h-acct').hidden=which!=='app';
-  $('h-lede').textContent=which==='app'?'Live readings from every CombGuard on your account. Each monitor reports every 15 minutes.':'Log in to see the CombGuard monitors on your account and add new ones.';}
+  $('h-lede').textContent=which==='app'?'Live readings from every CombGuard on your account. Each monitor reports every 15 minutes unless you change it.':'Log in to see the CombGuard monitors on your account and add new ones.';}
 
 /* ---------- sign in ---------- */
 var signup=false;
@@ -72,8 +77,8 @@ function loadCompare(force){if(!force&&Date.now()-(cmp._t||0)<10*6e4)return Prom
   return Promise.all(list.map(function(h){return api('/history?hive='+encodeURIComponent(h.id)+'&hours=168');})).then(function(res){cmp={_t:Date.now()};
     res.forEach(function(r,i){var rs=(r.ok&&r.data&&r.data.readings)||[];cmp[list[i].id]=rs.filter(function(x){return x.weight_kg!=null;}).map(function(x){return {t:new Date(x.recorded_at).getTime(),w:+x.weight_kg};});});});}
 function tick(){if(document.hidden||!user)return;var h=cur();$('h-upd').textContent=liveText(h);if(Date.now()-lastLoad>6e4)loadAll(false);}
-function liveText(h){if(!h)return '';var a=ageMin(h.last_seen);$('h-dot').style.background=a>180?'var(--crit)':a>45?'var(--warn)':h.last_seen?'var(--good)':'var(--muted)';
-  return h.last_seen?(a>180?'Offline · last reading ':a>45?'Late · last reading ':'Live · last reading ')+ago(h.last_seen):'Waiting for the first reading';}
+function liveText(h){if(!h)return '';var a=ageMin(h.last_seen),lt=lateMin(h),of=offMin(h);$('h-dot').style.background=a>of?'var(--crit)':a>lt?'var(--warn)':h.last_seen?'var(--good)':'var(--muted)';
+  return h.last_seen?(a>of?'Offline · last reading ':a>lt?'Late · last reading ':'Live · last reading ')+ago(h.last_seen):'Waiting for the first reading';}
 
 /* ---------- controls ---------- */
 function renderPicker(){var hb=$('h-hives');hb.innerHTML='';hives.forEach(function(h){var b=document.createElement('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',h.id===sel?'true':'false');
@@ -92,7 +97,7 @@ function inRange(){var t0=Date.now()-hours*36e5;return rows.filter(function(r){r
 function last(){return rows.length?rows[rows.length-1]:(latest[sel]||null);}
 function near(t){var best=null,bd=Infinity;rows.forEach(function(r){var d=Math.abs(r.t-t);if(d<bd){bd=d;best=r;}});return bd<3*36e5?best:null;}
 function renderStatus(){var h=cur(),L=last(),box=$('h-status');
-  if(!L){box.innerHTML='<span class="ico" style="background:var(--muted)" aria-hidden="true">&middot;</span><div><b>'+esc(h.name)+': waiting for the first reading</b><span>Once the monitor is on and connected, its readings show up here within 15 minutes.</span></div>';return;}
+  if(!L){box.innerHTML='<span class="ico" style="background:var(--muted)" aria-hidden="true">&middot;</span><div><b>'+esc(h.name)+': waiting for the first reading</b><span>Once the monitor is on and connected, its readings show up here within '+(every(h)<=15?'15 minutes':esc(everyText(every(h)).replace('every ','')))+'.</span></div>';return;}
   var why=[],worst=1,u=units==='us';function add(n,txt){if(n>1){why.push(txt);worst=Math.max(worst,n);}}
   add(lvl(L.brood_temp_c,R.brood),'brood temperature is '+fmtT(L.brood_temp_c));
   add(lvl(L.inside_rh,R.rh),'inside humidity is '+Math.round(L.inside_rh)+'%');
@@ -100,7 +105,7 @@ function renderStatus(){var h=cur(),L=last(),box=$('h-status');
   add(lvl(L.battery_v,R.batt),'the battery is low ('+(+L.battery_v).toFixed(2)+' V)');
   var day=rows.filter(function(r){return r.t>=Date.now()-864e5&&r.weight_kg!=null;}).map(function(r){return +r.weight_kg;});
   if(day.length>1&&L.weight_kg!=null){var drop=Math.max.apply(null,day)-L.weight_kg;add(drop>=2?3:drop>=1?2:1,'it lost '+fmtW(drop)+' in 24 hours (possible swarm or robbing)');}
-  var a=ageMin(L.recorded_at);add(a>180?3:a>45?2:1,'no new reading for '+ago(L.recorded_at).replace(' ago',''));
+  var a=ageMin(L.recorded_at);add(a>offMin(h)?3:a>lateMin(h)?2:1,'no new reading for '+ago(L.recorded_at).replace(' ago',''));
   var sev=worst===1?'good':worst===2?'warn':'crit',head=worst===1?'All quiet':worst===2?'Worth a look':'Check this hive';
   var p=worst===1?'Everything is in its usual range. Last reading '+ago(L.recorded_at)+'.':why.map(function(s,i){return i?s:s.charAt(0).toUpperCase()+s.slice(1);}).join('; ')+'.';
   box.innerHTML='<span class="ico '+sev+'" aria-hidden="true">'+(sev==='good'?'✓':'!')+'</span><div><b>'+esc(h.name)+': '+head+'</b><span>'+esc(p)+'</span></div>';}
@@ -159,7 +164,7 @@ function renderMain(){var h=cur(),m=mOf(metric),list=inRange(),t1=Date.now(),t0=
   if(table){var rs=list.slice().reverse(),step=Math.max(1,Math.round(rs.length/120));var pick=rs.filter(function(r,i){return i%step===0;});
     tb.innerHTML=pick.length?'<table><caption class="sr">'+esc(sub)+'</caption><thead><tr><th>Time</th>'+series.map(function(s){return '<th>'+esc(s.lab)+'</th>';}).join('')+'</tr></thead><tbody>'+pick.map(function(r){
       return '<tr><td>'+dayName(r.t)+', '+hm(r.t)+'</td>'+series.map(function(s){var q=null;s.p.forEach(function(x){if(x.t===r.t)q=x;});return '<td>'+(q?q.y.toFixed(m.d)+' '+unit:'—')+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table>':'<div class="h-none">No readings in this time range yet</div>';return;}
-  chart(ch,{series:series,t0:t0,t1:t1,gap:hours<=24?75*6e4:4*36e5,vf:function(y){return y.toFixed(m.d)+' '+unit;},tf:function(t){return metric==='battery_v'?t.toFixed(1):Math.round(t*10)/10;},
+  chart(ch,{series:series,t0:t0,t1:t1,gap:Math.max(hours<=24?75*6e4:4*36e5,every(h)*2.5*6e4),vf:function(y){return y.toFixed(m.d)+' '+unit;},tf:function(t){return metric==='battery_v'?t.toFixed(1):Math.round(t*10)/10;},
     area:series.length===1,labels:series.length>1,mr:series.length>1?104:14,aria:sub+(series[0].p.length?'. Latest '+series[0].p[series[0].p.length-1].y.toFixed(m.d)+' '+unit:'. No readings yet')+'.'});}
 function renderCompare(){var t1=Date.now(),t0=t1-7*864e5,list=hives.slice(0,6),u=units==='us';
   var series=list.map(function(h){var p=(cmp[h.id]||[]).filter(function(q){return q.t>=t0;});var b0=p.length?p[0].w:0;
@@ -169,11 +174,30 @@ function renderCompare(){var t1=Date.now(),t0=t1-7*864e5,list=hives.slice(0,6),u
   chart($('h-cmp'),{series:series,t0:t0,t1:t1,gap:4*36e5,vf:function(y){return (y>=0?'+':'')+y.toFixed(1)+(u?' lb':' kg');},tf:function(t){return (t>0?'+':'')+t;},labels:true,mr:118,ml:40,aria:'Weight change for each of your hives over the last 7 days.'});}
 function renderSettings(){var h=cur(),mine=h&&h.mine;$('h-rename').hidden=!mine;$('h-danger').hidden=!mine;$('h-set-err').textContent='';
   $('h-set-sub').textContent=mine?'Name, place and monitor':'The team’s shared hive. Only the team can change it.';
+  renderInterval(h);
   if(mine){if(document.activeElement!==$('h-rn'))$('h-rn').value=h.name||'';if(document.activeElement!==$('h-rl'))$('h-rl').value=h.location||'';}
   var L=last();$('h-meta').innerHTML='<span>Hive ID <b>'+esc(h.id)+'</b></span>'+(h.device?'<span>Monitor <b>'+esc(h.device)+'</b></span>':'')+'<span>Last reading <b>'+(L?dayName(L.t||new Date(L.recorded_at).getTime())+', '+hm(L.t||new Date(L.recorded_at).getTime()):'none yet')+'</b></span>'+(L&&L.wifi_rssi!=null?'<span>Wi-Fi signal <b>'+esc(L.wifi_rssi)+' dBm</b></span>':'');}
 function render(){if(!cur())return;[].forEach.call(document.querySelectorAll('#h-range button'),function(b){b.setAttribute('aria-checked',+b.dataset.h===hours?'true':'false');});
   [].forEach.call(document.querySelectorAll('#h-units button'),function(b){b.setAttribute('aria-checked',b.dataset.u===units?'true':'false');});
   $('h-upd').textContent=liveText(cur());renderStatus();renderTiles();renderMain();renderCompare();renderSettings();}
+
+/* ---------- reading interval ---------- */
+var intNote='';
+function renderInterval(h){var m=every(h),can=(h.mine||h.shared)&&h.interval_ready!==false,preset=[5,15,30,60].indexOf(m)>=0,custom=!$('h-int-form').hidden;
+  [].forEach.call(document.querySelectorAll('#h-int-seg button'),function(b){var d=+b.dataset.m;b.disabled=!can;b.setAttribute('aria-checked',(d?d===m&&!custom:(!preset||custom))?'true':'false');});
+  if(!preset&&!custom&&document.activeElement!==$('h-int-n'))$('h-int-n').value=m;
+  $('h-int-note').textContent=intNote||(h.interval_ready===false?'Changing this needs a quick database update first (migration_interval.sql in the 2.2 update).':
+    !can?'Only the hive’s owner can change this.':'Now '+everyText(m)+'. Shorter means more battery: every 5 min wakes the monitor 3 times as often as every 15.');}
+function saveInterval(m){var h=cur();if(!h)return;intNote='Saving…';renderInterval(h);
+  api('/hives/interval',{hive:h.id,minutes:m}).then(function(r){if(!r.ok){intNote='';$('h-set-err').textContent=r.data.error||'Couldn’t save.';renderInterval(h);return;}
+    var old=every(h);h.interval_min=m;$('h-int-form').hidden=true;
+    intNote='Saved: '+everyText(m)+'. The monitor switches after its next reading (within '+everyText(old).replace('every ','')+'). To switch now, press its Reset button once.';
+    renderInterval(h);setTimeout(function(){intNote='';if(cur())renderInterval(cur());},20000);});}
+[].forEach.call(document.querySelectorAll('#h-int-seg button'),function(b){b.onclick=function(){$('h-set-err').textContent='';var d=+b.dataset.m;
+  if(!d){$('h-int-form').hidden=false;$('h-int-n').value=every();renderInterval(cur());$('h-int-n').focus();return;}
+  $('h-int-form').hidden=true;if(d!==every())saveInterval(d);else renderInterval(cur());};});
+$('h-int-form').addEventListener('submit',function(e){e.preventDefault();var n=Math.round(+$('h-int-n').value);
+  if(!(n>=1&&n<=1440)){$('h-set-err').textContent='Pick a number of minutes from 1 to 1440 (once a day).';return;}$('h-set-err').textContent='';saveInterval(n);});
 
 /* ---------- rename / remove ---------- */
 $('h-rename').addEventListener('submit',function(e){e.preventDefault();api('/hives/rename',{hive:sel,name:$('h-rn').value,location:$('h-rl').value}).then(function(r){
